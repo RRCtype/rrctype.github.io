@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>LiquidType v2</title>
+<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+</head>
+<body class="theme-default">
+
+<div id="setup-banner">⚠ Firebase not configured — open liquidtype2.html, find <b>YOUR_PROJECT_ID</b> and paste your config. <a href="https://console.firebase.google.com/" target="_blank">Get config →</a></div>
+
+<div id="loading">
+  <div class="ld-logo">LiquidType</div>
+  <div class="ld-dots"><div class="ld-dot"></div><div class="ld-dot"></div><div class="ld-dot"></div></div>
+  <div class="ld-status" id="ld-status">Starting engine...</div>
+</div>
+
+<div id="auth">
+  <div class="abox">
+    <div class="alogo">LiquidType</div>
+    <div class="atag">Race · Type · Win</div>
+    <div class="atabs">
+      <button class="atab on" id="tab-li" onclick="switchAuth('login')">Login</button>
+      <button class="atab" id="tab-re" onclick="switchAuth('register')">Register</button>
+    </div>
+    <div id="li-form">
+      <div class="field"><label>Username</label><input id="li-u" type="text" autocomplete="off" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <div class="field"><label>Password</label><input id="li-p" type="password" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <button class="abtn" id="li-btn" onclick="doLogin()">Enter The Race</button>
+      <div class="amsg" id="li-msg"></div>
+    </div>
+    <div id="re-form" style="display:none">
+      <div class="field"><label>Username</label><input id="re-u" type="text" autocomplete="off" onkeydown="if(event.key==='Enter')doRegister()"></div>
+      <div class="field"><label>Password</label><input id="re-p" type="password" onkeydown="if(event.key==='Enter')doRegister()"></div>
+      <button class="abtn" id="re-btn" onclick="doRegister()">Create Account</button>
+      <div class="amsg" id="re-msg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+  <nav class="nav">
+    <div class="nav-logo">LiquidType</div>
+    <div class="nav-tabs">
+      <button class="ntab on" onclick="goTab('race')">🏁 Race</button>
+      <button class="ntab" onclick="goTab('shop')">🛒 Shop</button>
+      <button class="ntab" onclick="goTab('chat')">💬 Chat</button>
+      <button class="ntab" onclick="goTab('lb')">🏆 Leaderboard</button>
+      <div class="dm-ntab-wrap"><button class="ntab" onclick="goTab('dm')">✉ DMs</button><div class="dm-notif" id="dm-notif"></div></div>
+    </div>
+    <div class="nav-r">
+      <div class="coins">🪙 <span id="coin-count">0</span></div>
+      <div class="ubadge" id="nav-user" onclick="openProfile(getU())" style="cursor:pointer;border-color:#553300;color:#ffaa44" title="View your profile">—</div>
+      <a href="/gamble/index.html" class="nbtn" style="background:#1a0d00;border-color:#664400;color:#cc7700;text-decoration:none">🎰 Gamble</a>
+      <button class="nbtn dep" onclick="openDP()">DePoule</button>
+      <button class="nbtn adm" onclick="openAdmin()">⚙ Admin</button>
+      <button class="nbtn out" onclick="doLogout()">Logout</button>
+    </div>
+  </nav>
+
+  <!-- RACE -->
+  <div id="tab-race" class="tab on">
+    <div class="race-hdr"><div class="race-ttl">Type. Race. Win.</div><div class="race-sub">Beat bots or real players — earn coins</div></div>
+    <!-- Searching UI -->
+    <div class="searching-ui" id="searching-ui">
+      <div class="search-title">🌐 Live Race</div>
+      <div class="search-status" id="search-status">Searching for opponents...</div>
+      <div class="search-timer" id="search-timer">0s</div>
+      <div class="search-matched" id="search-matched"></div>
+      <button class="rbtn" style="background:#444;margin-top:4px" onclick="cancelLiveSearch()">Cancel</button>
+    </div>
+    <div class="track" id="track"><div class="cdown" id="cdown"><div class="cnum" id="cnum">3</div></div><div id="racers"></div></div>
+    <div class="typing-area"><div class="ptext" id="ptext"><span style="color:var(--muted);font-size:.88rem">Press Start Race to begin…</span></div><input class="tinput" id="tinput" disabled autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Waiting…"></div>
+    <div class="rctrl">
+      <button class="rbtn" id="btn-solo" onclick="startSolo()">🏁 Start Race</button>
+      <button class="rbtn live-btn" id="btn-live" onclick="startLiveSearch()">🌐 Live Race</button>
+      <div class="stat-box"><span class="slbl">WPM</span><span class="sval" id="s-wpm">0</span></div>
+      <div class="stat-box"><span class="slbl">Accuracy</span><span class="sval" id="s-acc">100%</span></div>
+      <div class="stat-box"><span class="slbl">Time</span><span class="sval" id="s-time">0s</span></div>
+    </div>
+    <div class="result-box" id="result-box">
+      <div class="rplace" id="r-place">1ST</div><div class="rlabel2">PLACE</div>
+      <div class="rcoins" id="r-coins">+50 🪙</div>
+      <div class="rstats">
+        <div class="rst"><div class="rstv" id="r-wpm">—</div><div class="rstl">WPM</div></div>
+        <div class="rst"><div class="rstv" id="r-acc">—</div><div class="rstl">Accuracy</div></div>
+        <div class="rst"><div class="rstv" id="r-time">—</div><div class="rstl">Time</div></div>
+      </div>
+      <button class="rbtn" onclick="resetRace()">Race Again</button>
+    </div>
+  </div>
+
+  <!-- SHOP -->
+  <div id="tab-shop" class="tab">
+    <div class="shop-hdr"><div class="shop-ttl">Theme Shop</div><div class="shop-bal">🪙 <span id="shop-coins">0</span> coins</div></div>
+    <div class="shop-split">
+      <!-- LEFT: themes -->
+      <div class="shop-left">
+        <div class="sgrid" id="sgrid"></div>
+        <div class="gmbox" id="gmbox">
+          <div style="font-family:'Bebas Neue',cursive;font-size:1.2rem;letter-spacing:2px;margin-bottom:12px;color:#00c8ff">Custom Gradient Maker</div>
+          <div class="gmrow"><span class="gmlbl">BG Dark</span><input type="color" id="gm1" value="#001a2e" oninput="gmPreview()"></div>
+          <div class="gmrow"><span class="gmlbl">BG Mid</span><input type="color" id="gm2" value="#002b4d" oninput="gmPreview()"></div>
+          <div class="gmrow"><span class="gmlbl">BG Light</span><input type="color" id="gm3" value="#003d6b" oninput="gmPreview()"></div>
+          <div class="gmrow"><span class="gmlbl">Accent</span><input type="color" id="gma" value="#00c8ff" oninput="gmPreview()"></div>
+          <div class="gmprev" id="gmprev"></div>
+          <button class="gapply" onclick="applyGradient()">Apply Theme</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: DePoule entity -->
+      <div class="depoule-panel" id="depoule-panel">
+        <div class="dp-title">DePoule</div>
+        <div class="dp-subtitle">The Entity</div>
+        <div class="dp-skull" id="dp-skull">
+          <img src="data:image/png;base64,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" alt="DePoule" onerror="this.parentElement.innerHTML='<div style=\'width:100%;height:100%;background:radial-gradient(circle,#3d0000,#000);display:flex;align-items:center;justify-content:center;font-size:5rem\'>💀</div>'">
+        </div>
+        <div class="dp-coins-earned">Session: <span id="dp-pet-net">0</span> 🪙</div>
+        <div class="dp-mood" id="dp-mood" style="color:var(--muted)">Dormant…</div>
+        <div class="pet-wrap">
+          <div class="pet-result" id="pet-result"></div>
+          <button class="pet-btn green" id="pet-btn" onclick="petDePoule()">🐾 PET</button>
+          <div class="pet-hint neutral" id="pet-hint">Pet DePoule… if you dare</div>
+          <div style="width:100%">
+            <div class="combo-bar-wrap"><div class="combo-bar" id="combo-bar"></div></div>
+            <div class="combo-label" id="combo-label">Combo: 0x</div>
+          </div>
+        </div>
+        <div class="pet-streak-row">
+          <div class="pet-stat"><div class="pet-stat-val" style="color:#00e676" id="dp-wins">0</div><div class="pet-stat-lbl">🟢 Lucky</div></div>
+          <div class="pet-stat"><div class="pet-stat-val" style="color:#ffd700" id="dp-pets">0</div><div class="pet-stat-lbl">🐾 Pets</div></div>
+          <div class="pet-stat"><div class="pet-stat-val" style="color:#ff4444" id="dp-losses">0</div><div class="pet-stat-lbl">🔴 Ouch</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="tab-chat" class="tab">
+    <div class="chat-wrap">
+      <div class="chat-ttl">Live Chat</div>
+      <div class="chatbox">
+        <div class="msgs" id="msgs"></div>
+        <div class="chat-foot">
+          <input class="cinput" id="cinput" placeholder="Say something…" maxlength="250" onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="csend" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD -->
+  <div id="tab-lb" class="tab">
+    <div style="text-align:center;margin-bottom:24px"><div style="font-family:'Bebas Neue',cursive;font-size:2.8rem;letter-spacing:4px;color:var(--accent2)">Leaderboard</div><div style="color:var(--muted);letter-spacing:2px;font-size:.88rem">Top Coin Earners — Live Across All Devices</div></div>
+    <div class="card-panel"><table class="lbtable"><thead><tr><th>#</th><th>Player</th><th>🪙 Coins</th><th>Themes</th></tr></thead><tbody id="lb-body"></tbody></table></div>
+  </div>
+
+  <!-- DMS -->
+  <div id="tab-dm" class="tab">
+    <div class="dm-layout">
+      <div class="dm-sidebar">
+        <div class="dm-sidebar-hdr">
+          <div class="dm-sidebar-title">✉ Direct Messages</div>
+          <div class="dm-sidebar-sub">Your private conversations</div>
+        </div>
+        <div class="dm-list" id="dm-list">
+          <div class="empty" style="padding:24px;text-align:center;font-size:.88rem">No conversations yet.<br><span style="color:var(--muted);font-size:.8rem">Open a profile and click ✉ Send Message</span></div>
+        </div>
+      </div>
+      <div class="dm-main">
+        <div class="dm-convo-hdr" id="dm-convo-hdr">
+          <div style="color:var(--muted);font-size:.9rem">Select a conversation or start one from a player's profile</div>
+        </div>
+        <div class="dm-msgs" id="dm-msgs"></div>
+        <div class="dm-input-wrap" id="dm-input-wrap" style="display:none">
+          <input class="dm-input" id="dm-input" placeholder="Type a message…" maxlength="500" onkeydown="if(event.key==='Enter')sendDM()">
+          <button class="dm-send-btn" onclick="sendDM()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Profile Modal -->
+<div class="moverlay" id="prof-overlay">
+  <div class="modal profile">
+    <div class="prof-top">
+      <div class="prof-avatar" id="prof-avatar">?</div>
+      <div class="prof-info">
+        <div class="prof-name" id="prof-name">—</div>
+        <div class="prof-badge" id="prof-badge">Member</div>
+      </div>
+    </div>
+    <div class="prof-stats">
+      <div class="prof-stat"><div class="prof-stat-val gold" id="prof-coins">0</div><div class="prof-stat-lbl">🪙 Coins</div></div>
+      <div class="prof-stat"><div class="prof-stat-val fire" id="prof-streak">0</div><div class="prof-stat-lbl">🔥 Streak</div></div>
+      <div class="prof-stat"><div class="prof-stat-val blue" id="prof-themes">0</div><div class="prof-stat-lbl">🎨 Themes</div></div>
+    </div>
+    <div class="prof-theme-row" id="prof-theme-row"></div>
+    <div class="prof-actions" id="prof-actions">
+      <div class="gift-row">
+        <input class="gift-input" id="gift-amt" type="number" min="1" placeholder="Amount…" value="10">
+        <button class="gift-btn" id="gift-btn" onclick="giftCoins()">🎁 Gift Coins</button>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <button class="mbtnclose" onclick="closeProfile()">Close</button>
+      <div style="clear:both"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Modal -->
+<div class="moverlay" id="adm-overlay">
+  <div class="modal">
+    <div class="mttl">⚙ Admin Panel</div><div class="msub">LiquidType Control Center</div>
+    <div id="adm-lock"><div class="mlocked"><div style="font-size:2.8rem;margin-bottom:10px">🔒</div><div style="color:var(--muted);margin-bottom:14px">Enter admin password</div><div class="mpw"><input type="password" id="adm-pw" placeholder="Password…" onkeydown="if(event.key==='Enter')tryAdmin()"><button class="munlock" onclick="tryAdmin()">Unlock</button></div><div style="color:#f44;font-size:.82rem;min-height:16px" id="adm-err"></div></div></div>
+    <div class="mulocked" id="adm-open">
+      <div class="msec"><div class="msec-ttl">📋 All Accounts</div><table class="atable"><thead><tr><th>User</th><th>Password</th><th>Coins</th><th>Actions</th></tr></thead><tbody id="adm-tbody"></tbody></table></div>
+      <div class="msec"><div class="msec-ttl">💬 Chat Messages</div><div id="adm-chat"></div></div>
+    </div>
+    <button class="mbtnclose" onclick="closeAdmin()">Close</button><div style="clear:both"></div>
+  </div>
+</div>
+
+<!-- DePoule Modal -->
+<div class="moverlay" id="dp-overlay">
+  <div class="modal dp">
+    <div class="mttl">🦆 DePoule Panel</div><div class="msub">Message Moderation</div>
+    <div id="dp-lock"><div class="mlocked"><div style="font-size:2.8rem;margin-bottom:10px">🦆</div><div style="color:var(--muted);margin-bottom:14px">Enter DePoule password</div><div class="mpw"><input type="password" id="dp-pw" placeholder="Password…" onkeydown="if(event.key==='Enter')tryDP()"><button class="munlock dp" onclick="tryDP()">Unlock</button></div><div style="color:#f44;font-size:.82rem;min-height:16px" id="dp-err"></div></div></div>
+    <div class="mulocked" id="dp-open"><div class="msec"><div class="msec-ttl dp">💬 Remove Messages</div><div id="dp-chat"></div></div></div>
+    <button class="mbtnclose" style="background:rgba(0,200,150,.1);color:#00c896" onclick="closeDP()">Close</button><div style="clear:both"></div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
